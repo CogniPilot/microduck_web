@@ -43,6 +43,17 @@ test('stand-in: every traced value is bit-identical to the Wasmtime reference', 
   session.free();
 });
 
+test('FMU sessions accept single-memory cores when a multi-memory probe fails', needsBuild, async t => {
+  const build = await standIn();
+  t.mock.method(WebAssembly, 'validate', () => false);
+  const session = await open(build);
+  try {
+    assert.deepEqual(trace(session, reference.provenance.names), reference.rows);
+  } finally {
+    session.free();
+  }
+});
+
 test('stand-in: arrays, inputs, state_json and receipt follow the model', needsBuild, async () => {
   await standIn();
   const session = await open();

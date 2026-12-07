@@ -81,7 +81,7 @@ test('browser contract reads only tiny pin plus wrapper; producer verifies actua
  assert.equal(canonicalJson({b:1,a:2}),canonicalJson({a:2,b:1}));
 });
 
-test('whole-page offer binds selected model, all273 keys, wrapper, library pin and exact options',async t=>{
+test('whole-page offer binds selected model, all273 keys, wrapper, library pin and exact options',async ()=>{
  const current=await currentPageSources(await pageSources(),{fetch:async url=>new Response(await text(String(url).endsWith(STANDARD_PIN_FILE)?STANDARD_PIN_FILE:'fmu-sources/MicroduckWholeSystem.mo')),base:site});
  const producer=await pageBuildInputs(fileURLToPath(site));
  const base=new URL('http://fmu.test/prebuilt/');
@@ -91,10 +91,7 @@ test('whole-page offer binds selected model, all273 keys, wrapper, library pin a
   JSON.stringify({version:1,models:{[LEGACY_MODEL]:{fmu:{index:'index.json',sha256:await sha(JSON.stringify(index))}}}}):JSON.stringify(index));
  const offer=()=>offeredFmu({model:LEGACY_MODEL,sources:{},sourceProvider:async()=>current,
   expectedPageBinding:()=>pageBinding(modelOptions(LEGACY_MODEL)),interfaceCheck:checkPageInterface,base,fetch});
- // This metadata-only case requires the same multi-memory capability as the loader;
- // no glue/module/fmu is instantiated by offeredFmu.
  const first=await offer();
- if(first.fallback?.includes('multi-memory')){t.skip('this engine lacks the metadata-loader capability; no assertions executed');return;}
  assert(first.index);
  index={...index,pageBinding:{...index.pageBinding,optionsSha256:'0'.repeat(64)}};
  assert.match((await offer()).fallback,/options differ/);
