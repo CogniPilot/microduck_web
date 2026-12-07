@@ -8,13 +8,6 @@ import {PAGE_INPUT_GROUPS, PAGE_OUTPUT_GROUPS, PAGE_OPTIONAL_OUTPUTS, scalarName
 // from modelDescription.xml, do-step carrying the returned last-successful-time,
 // and get-*. The FMU owns the model, its solver and its value references.
 
-// Two memories in one module: true only where WebAssembly multi-memory is supported,
-// which every linked FMU guest needs (its model library defines a private memory).
-const MULTI_MEMORY_PROBE = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0, 5, 5, 2, 0, 0, 0, 0);
-export function supportsMultiMemory() {
- try { return WebAssembly.validate(MULTI_MEMORY_PROBE); } catch { return false; }
-}
-
 const READ = {Float64: 'getFloat64', Int64: 'getInt64', Boolean: 'getBoolean'};
 const WRITE = {Float64: 'setFloat64', Int64: 'setInt64', Boolean: 'setBoolean'};
 const SCALAR_TYPES = Object.keys(READ);
@@ -275,7 +268,7 @@ async function compileVerified(fetchFile, url, sha256, compileTimes, onBytes = (
 export async function preloadFmu({model, base, fetch: fetchFile = globalThis.fetch}) {
  const manifest = await (await download(fetchFile, new URL('manifest.json', base), 'manifest')).json();
  const entry = manifest?.version === 1 ? manifest.models?.[model]?.fmu : undefined;
- if (typeof entry?.index !== 'string' || !supportsMultiMemory()) return false;
+ if (typeof entry?.index !== 'string') return false;
  const indexUrl = new URL(entry.index, base);
  const index = await loadFmuIndex(indexUrl, entry.sha256, {fetch: fetchFile});
  const fileUrl = file => new URL(file, indexUrl).href;
@@ -324,7 +317,8 @@ export async function openFmuSession({index, base, parameters = {}, instanceName
  onProgress({phase: 'download', received: 0, total: totalBytes});
  // Retain the caller's expected scalar values for the session/reset lifetime.
  fixedValues = {...fixedValues};
- if (!supportsMultiMemory()) throw Error('This engine lacks WebAssembly multi-memory, which the FMU needs.');
+ // The engine validates the features each shipped core uses when it compiles it.
+ // Some transpiled components use several cores with only one memory per core.
  const table = scalarTable(index.variables);
  const fileUrl = file => new URL(file, base).href;
  const moduleKey = entry => verifiedKey(fileUrl(entry.file), entry.sha256);
@@ -644,7 +638,6 @@ export async function offeredFmu({model, sources = {}, base, fetch: fetchFile = 
  const entry = manifest?.models?.[model]?.fmu;
  if (entry === undefined) return undefined;
  if (typeof entry?.index !== 'string') return {fallback: 'invalid FMU entry in the manifest'};
- if (!supportsMultiMemory()) return {fallback: 'this browser lacks WebAssembly multi-memory'};
  let index;
  try { index = await loadFmuIndex(new URL(entry.index, base), entry.sha256, {fetch: fetchFile}); }
  catch (error) { return {fallback: String(error?.message ?? error)}; }
